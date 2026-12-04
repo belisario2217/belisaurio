@@ -1,6 +1,5 @@
 import type { Response } from "express";
-import { createReadStream, createWriteStream } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, open, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -34,7 +33,7 @@ function roster(filters: KardexFilters = {}) {
 
 export function kardexArchiveOptions(filters: KardexFilters = {}) {
   const data = roster(filters), groups = new Map<number, { id: number; name: string }>();
-  for (const row of data.all) if (row.group_id !== null) groups.set(row.group_id, { id: row.group_id, name: row.group_name || `Grupo ${row.group_id}` });
+  for (const row of data.all) if (row.group_id !== null) groups.set(row.group_id, { id: row.group_id, name: row.group_name ?? `Grupo ${row.group_id}` });
   const semesters = [...new Set(data.all.flatMap(row => row.semester === null ? [] : [row.semester]))].sort((a, b) => a - b);
   return { studentCount: data.selected.length, incompleteCount: data.selected.filter(row => row.group_id === null || row.semester === null).length,
     groups: [...groups.values()], semesters: semesters.map(value => ({ id: value, name: `Semestre ${value}` })) };
@@ -51,6 +50,12 @@ function spreadsheetCell(value: unknown) {
 
 type IndexRow = { student: StudentRow; file: string; folio: string; url: string; error: string };
 let preparing = false;
+
+async function writePrivateStream(source: NodeJS.ReadableStream, filename: string, signal: AbortSignal) {
+  const output = await open(filename, "wx", 0o600);
+  try { await pipeline(source, output.createWriteStream(), { signal }); }
+  finally { await output.close(); }
+}
 
 /** Bounded generation: one student at a time and one active ZIP job per instance. */
 export async function sendKardexArchive(res: Response, issuedBy: number, filters: KardexFilters = {}) {
@@ -92,12 +97,15 @@ export async function sendKardexArchive(res: Response, issuedBy: number, filters
       const file = path.join(directory, `${student.id}.pdf`);
       const doc = createPdfDocument("kardex.pdf");
       doc.info.Title = `Kárdex - ${record.student.student_name}`;
-      writing = pipeline(doc, createWriteStream(file, { flags: "wx", mode: 0o600 }), { signal });
+      writing = writePrivateStream(doc, file, signal);
       void writing.catch(() => undefined);
       drawAcademicDocument(doc, record, issued); doc.end(); await writing;
       // Open only the PDF currently being packed, rather than all student files at once.
       const input = Readable.from((async function* () {
-        for await (const chunk of createReadStream(file)) { signal.throwIfAborted(); yield chunk; }
+        const source = await open(file, "r");
+        try {
+          for await (const chunk of source.createReadStream()) { signal.throwIfAborted(); yield chunk; }
+        } finally { await source.close(); }
       })());
       inputs.add(input); input.once("close", () => inputs.delete(input));
       zip.file(archivePath, input);
@@ -109,19 +117,18 @@ export async function sendKardexArchive(res: Response, issuedBy: number, filters
     const generated = index.filter(row => row.file).length, omitted = index.length - generated;
     if (!generated) throw new ApiError(409, "No se pudo generar ningún kárdex. Revisa que los alumnos tengan inscripción activa y semestre configurado.");
     const csvRows = [["Matrícula", "Alumno", "Grupo", "Semestre actual", "Archivo PDF", "Folio institucional", "Validación QR", "Resultado"],
-      ...index.map(row => [row.student.student_number, row.student.name, row.student.group_name || "Sin grupo", row.student.semester ?? "Sin configurar",
+      ...index.map(row => [row.student.student_number, row.student.name, row.student.group_name ?? "Sin grupo", row.student.semester ?? "Sin configurar",
         row.file, row.folio, row.url, row.error || "GENERADO"])];
     zip.file("Indice.csv", "\uFEFF" + csvRows.map(row => row.map(spreadsheetCell).join(",")).join("\r\n"));
     zip.file("LEEME.txt", `KÁRDEX / HISTORIALES ACADÉMICOS\nAlumnos seleccionados: ${students.length}\nPDF generados: ${generated}\nAlumnos omitidos: ${omitted}\n\nOrganización: Grupo / Semestre actual / Matrícula-Nombre-ID.pdf\nCada PDF incluye el historial acumulado hasta el semestre actual, sin materias futuras, membrete y QR propio.\nEl semestre de la carpeta es el que cursa el alumno, no el número de parcial.\nIndice.csv contiene los archivos, sus folios y las causas de omisión, si las hay.\nCada nueva descarga emite nuevos folios. La validación conserva los datos de cada emisión.\n`);
     const target = path.join(directory, "kardex.zip");
-    writing = pipeline(zip.generateNodeStream({ streamFiles: true, compression: "DEFLATE", compressionOptions: { level: 3 } }),
-      createWriteStream(target, { flags: "wx", mode: 0o600 }), { signal });
+    writing = writePrivateStream(zip.generateNodeStream({ streamFiles: true, compression: "DEFLATE", compressionOptions: { level: 3 } }), target, signal);
     await writing; signal.throwIfAborted(); release();
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Kardex-Generated", String(generated)); res.setHeader("X-Kardex-Omitted", String(omitted));
     res.setHeader("Access-Control-Expose-Headers", "X-Kardex-Generated, X-Kardex-Omitted");
     await new Promise<void>((resolve, reject) => res.download(target,
-      `kardex-${filters.groupId ? `grupo-${filters.groupId}` : "todos"}${filters.semester ? `-semestre-${filters.semester}` : ""}.zip`, error => error ? reject(error) : resolve()));
+      `kardex-${filters.groupId ? `grupo-${filters.groupId}` : "todos"}${filters.semester ? `-semestre-${filters.semester}` : ""}.zip`, (error?: Error) => error ? reject(error) : resolve()));
   } catch (error) {
     if (!signal.aborted) throw error;
   } finally {

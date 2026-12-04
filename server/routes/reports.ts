@@ -8,7 +8,7 @@ import { sendStudyCertificate, getStudyCertificateData } from "../services/study
 import { getAcademicRecord } from "../services/academic-record.js";
 import { drawAcademicDocument, printedSubjects, publicAcademicStudent } from "../services/academic-documents.js";
 import { issueDocument, type IssuedDocument } from "../services/document-verification.js";
-import { ApiError, asId, asNumber, cleanText, optionalText, sendCsv } from "../utils.js";
+import { ApiError, asId, asNumber, asyncHandler, cleanText, optionalText, sendCsv } from "../utils.js";
 import { kardexArchiveOptions, sendKardexArchive, type KardexFilters } from "../services/kardex-archive.js";
 import { displayProgramName } from "../../shared/program-name.js";
 
@@ -289,9 +289,10 @@ reportsRouter.get("/kardex-options", requirePermission("reports.generate"), (req
   res.json(kardexArchiveOptions(kardexFilters(req.query)));
 });
 
-reportsRouter.get("/kardex.zip", requirePermission("reports.generate"), (req: AuthenticatedRequest, res) => {
-  return sendKardexArchive(res, req.user!.id, kardexFilters(req.query));
-});
+reportsRouter.get("/kardex.zip", requirePermission("reports.generate"), asyncHandler(async (req: AuthenticatedRequest, res) => {
+  if (!req.user) throw new ApiError(401, "Inicia sesión para descargar los kárdex.");
+  await sendKardexArchive(res, req.user.id, kardexFilters(req.query));
+}));
 
 reportsRouter.get("/academic-history.pdf", requirePermission("reports.generate"), async (req: AuthenticatedRequest, res) => {
   const studentId = asId(req.query.studentId, "Alumno");

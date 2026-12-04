@@ -22,9 +22,9 @@ export function KardexDownload() {
     const query = new URLSearchParams();
     if (groupId) query.set("groupId", groupId);
     if (semester) query.set("semester", semester);
-    api<Options>(`/reports/kardex-options?${query}`, { signal: controller.signal })
+    api<Options>(`/reports/kardex-options?${query.toString()}`, { signal: controller.signal })
       .then(value => { if (!controller.signal.aborted) setOptions(value); })
-      .catch(error => { if (!controller.signal.aborted) setError(error.message); })
+      .catch((error: unknown) => { if (!controller.signal.aborted) setError(error instanceof Error ? error.message : "No fue posible consultar los alumnos."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [groupId, semester, retry]);
@@ -35,8 +35,8 @@ export function KardexDownload() {
       const query = new URLSearchParams();
       if (groupId) query.set("groupId", groupId);
       if (semester) query.set("semester", semester);
-      const headers = await downloadWithHeaders(`/reports/kardex.zip?${query}`, `kardex-${groupId ? `grupo-${groupId}` : "todos"}${semester ? `-semestre-${semester}` : ""}.zip`);
-      const generated = Number(headers.get("X-Kardex-Generated") || 0), omitted = Number(headers.get("X-Kardex-Omitted") || 0);
+      const headers = await downloadWithHeaders(`/reports/kardex.zip?${query.toString()}`, `kardex-${groupId ? `grupo-${groupId}` : "todos"}${semester ? `-semestre-${semester}` : ""}.zip`);
+      const generated = Number(headers.get("X-Kardex-Generated") ?? 0), omitted = Number(headers.get("X-Kardex-Omitted") ?? 0);
       setResult({ generated, omitted });
       toast.success(`ZIP descargado con ${generated} kárdex.${omitted ? ` Revisa ${omitted} pendiente${omitted === 1 ? "" : "s"} en el índice.` : ""}`);
     } catch (error) { setError(error instanceof Error ? error.message : "No fue posible descargar los kárdex."); }
@@ -53,7 +53,7 @@ export function KardexDownload() {
     {!loading && options && options.incompleteCount > 0 && <p className="kardex-download-notice">{options.incompleteCount} alumno{options.incompleteCount === 1 ? " no tiene" : "s no tienen"} grupo o semestre configurado. Consulta sus pendientes en el índice del ZIP.</p>}
     {result && result.omitted > 0 && <p className="kardex-download-notice">El ZIP incluye los kárdex disponibles. Abre Indice.csv para identificar los alumnos omitidos y los datos que debes corregir.</p>}
     {error && <p role="alert">{error} <Button variant="ghost" disabled={busy} onClick={() => setRetry(value => value + 1)}>Reintentar consulta</Button></p>}
-    <Button icon={<Download size={17} />} busy={busy} disabled={loading || busy || !options?.studentCount || Boolean(error)} onClick={() => exportZip()}>Descargar kárdex ZIP</Button>
+    <Button icon={<Download size={17} />} busy={busy} disabled={loading || busy || !options?.studentCount || Boolean(error)} onClick={() => { void exportZip(); }}>Descargar kárdex ZIP</Button>
     <p className="kardex-download-help">Estructura: Grupo / Semestre actual / Matrícula–Nombre.pdf. Incluye un índice de archivos y un resumen con cualquier omisión. Cada descarga genera nuevos folios de validación.</p>
   </section>;
 }
