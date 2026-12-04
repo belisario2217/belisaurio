@@ -48,6 +48,10 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 }
 
 export async function download(path: string, filename: string, options?: { body: Record<string, unknown> }) {
+  await downloadWithHeaders(path, filename, options);
+}
+
+export async function downloadWithHeaders(path: string, filename: string, options?: { body: Record<string, unknown> }) {
   const token = getToken();
   const headers = new Headers(token ? { Authorization: `Bearer ${token}` } : undefined);
   if (options) headers.set("Content-Type", "application/json");
@@ -68,6 +72,7 @@ export async function download(path: string, filename: string, options?: { body:
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+  return response.headers;
 }
 
 export async function openDocument(path: string) {

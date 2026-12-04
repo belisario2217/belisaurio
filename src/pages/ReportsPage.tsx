@@ -7,6 +7,7 @@ import { api, download, openDocument } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useToast } from "../components/Toast";
 import { Button, Field, Select } from "../components/Ui";
+import { KardexDownload } from "../components/KardexDownload";
 import { StudyCertificateEditor } from "../components/StudyCertificateEditor";
 import { Modal } from "../components/Modal";
 import type { OfficialDocumentSnapshot } from "../../shared/official-document";
@@ -419,6 +420,7 @@ export function ReportsPage({ view = "reports" }: { view?: "reports" | "document
           <article><FileText size={24} /><h3>Constancia de estudios</h3><p>Inscripción vigente, semestre actual y calendario del ciclo escolar: inicio, vacaciones y fin.</p><Button variant="secondary" busy={documentBusy} onClick={() => studentDocument("study-certificate")}>Revisar y emitir constancia</Button></article>
         </div>
       </section>
+      {can("reports.generate") && <KardexDownload />}
       {studentId && <section className="table-section"><header className="section-heading"><div><span>Validación institucional</span><h2>Documentos emitidos</h2><p>El QR conserva los datos de cada emisión. Revoca un documento cuando deba sustituirse.</p></div></header>
         <div className="table-wrap"><table><thead><tr><th>Documento / folio</th><th>Emisión</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{issuedDocuments.map(document => <tr key={document.id}><td><strong>{{ report_card: "Boleta", academic_history: "Historial académico", study_certificate: "Constancia", account_statement: "Estado de cuenta" }[document.document_type] || document.document_type}</strong><span className="table-sub">{document.folio}</span></td><td>{new Date(document.issued_at).toLocaleString("es-MX", { timeZone: "America/Mexico_City" })}</td><td>{document.revoked_at ? "Revocado" : "Vigente"}</td><td><div className="inline-actions"><a className="button button-secondary" href={document.verification_url} target="_blank" rel="noreferrer"><ShieldCheck size={16} /> Verificar</a>{!document.revoked_at && <Button variant="ghost" onClick={() => { setRevoking(document); setRevocationReason(""); }}>Revocar</Button>}</div></td></tr>)}</tbody></table></div>
         {!issuedDocuments.length && <p className="empty-calendar-copy">Aún no hay documentos emitidos para este alumno.</p>}

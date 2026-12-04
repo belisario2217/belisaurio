@@ -1,0 +1,17 @@
+.kardex-download { min-width:0; padding:22px; border:1px solid #dce4f4; border-radius:22px; background:linear-gradient(120deg,#fff,#f1f4ff); }
+.kardex-download header { display:flex; align-items:flex-start; gap:14px; margin-bottom:18px; }
+.kardex-download-icon { display:grid; flex:0 0 44px; height:44px; place-items:center; border-radius:14px; color:#3857ba; background:#e4ebff; }
+.kardex-download h2 { color:var(--navy); font-size:18px; line-height:1.5; }
+.kardex-download p { margin:10px 0; color:var(--muted); line-height:1.65; overflow-wrap:anywhere; }
+.kardex-download-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.kardex-download-filters :is(.field,select) { min-width:0; max-width:100%; }
+.kardex-download .button { max-width:100%; white-space:normal; }
+.kardex-download .kardex-download-help { font-size:11px; }
+.kardex-download .kardex-download-notice { padding:12px; background:#fff4d7; border-radius:12px; color:#75500c; }
+.kardex-download [role=alert] { color:#9c2842; }
+@media(max-width:680px) {
+ .kardex-download { padding:18px; }
+ .kardex-download h2 { font-size:16px; }
+ .kardex-download-filters { grid-template-columns:minmax(0,1fr); }
+ .kardex-download>.button { width:100%; }
+}
