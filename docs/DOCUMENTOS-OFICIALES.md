@@ -164,3 +164,46 @@ esperar y reintentar; las demás operaciones de la plataforma continúan disponi
 Permiso: `payments.export`. `GET /api/payments/statement-options` devuelve grupos y
 cantidades sin depender del permiso de catálogos. `GET /api/payments/statements.pdf`
 recibe `throughMonth=AAAA-MM` y opcionalmente `groupId`.
+
+## Descargar todos los kárdex en ZIP
+
+En **Documentos → Descargar todos los kárdex**, el personal con `reports.generate`
+puede descargar un ZIP de los alumnos activos. Los filtros opcionales son **Grupo** y
+**Semestre actual de los alumnos**. Sin filtros se incluyen todos los alumnos activos,
+sin el límite del buscador. Se utiliza la última inscripción activa para evitar duplicados.
+
+Cada PDF conserva el formato de **Historial académico**: membrete, materias cursadas y
+carga actual hasta el semestre del alumno, promedio acumulado, firma y QR propio.
+No incorpora materias futuras ni convierte parciales incompletos en calificaciones finales.
+El filtro de semestre selecciona alumnos que cursan ese semestre; no recorta su historial.
+
+El ZIP organiza los archivos así:
+
+```text
+Grupo-ID-Nombre/
+  Semestre-03/
+    Matricula-Nombre-ID.pdf
+Indice.csv
+LEEME.txt
+```
+
+El semestre de la carpeta corresponde al avance actual, independientemente del ciclo
+escolar o del número de parcial. Los PDF y el índice conservan los nombres originales;
+los nombres de archivo se simplifican para ser compatibles y llevan ID para evitar colisiones.
+
+**Indice.csv** enumera alumnos, rutas PDF, folios, enlaces de validación y causas de omisión.
+Los alumnos sin inscripción activa o semestre configurado se señalan allí y no reciben
+un PDF incompleto. La pantalla informa cuántos PDF se generaron y cuántos alumnos quedaron
+pendientes. Si no puede generarse ningún kárdex, se solicita corregir los datos antes de
+volver a descargar. No se inventan materias, calificaciones ni semestres.
+
+Cada descarga es una emisión nueva y registra un folio por alumno. El ZIP solo se envía
+cuando está completo; los archivos temporales son privados y se eliminan al terminar,
+fallar o cancelar. La generación procesa un alumno y un lote a la vez, y empaqueta los
+PDF desde disco sin cargar todos los archivos simultáneamente en memoria. No modifica
+inscripciones ni calificaciones. La descarga requiere sesión administrativa autorizada.
+
+API: `GET /api/reports/kardex-options` devuelve grupos, semestres y cantidades;
+`GET /api/reports/kardex.zip` admite `groupId` y `semester` opcionales. Ambos requieren
+`reports.generate`. La descarga incluye los encabezados `X-Kardex-Generated` y
+`X-Kardex-Omitted` para informar del resultado.
