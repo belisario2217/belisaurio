@@ -14,7 +14,7 @@ process.env.JWT_SECRET = "synthetic-kardex-test";
 const { app } = await import("./app.js");
 const { all, db, get, run } = await import("./db.js");
 const { loadUser, signToken } = await import("./auth.js");
-const { kardexArchiveOptions, kardexPathPart } = await import("./services/kardex-archive.js");
+const { kardexArchiveOptions, kardexPathPart } = await import("./services/kardex-batch.js");
 const insert = (sql: string, ...args: (string | number | null)[]) => Number(run(sql, ...args).lastInsertRowid);
 const admin = get<{ id: number }>("SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id WHERE r.name='Administrador'")!.id;
 const auth = `Bearer ${signToken(loadUser(admin)!)}`;

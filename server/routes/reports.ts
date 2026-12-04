@@ -9,7 +9,7 @@ import { getAcademicRecord } from "../services/academic-record.js";
 import { drawAcademicDocument, printedSubjects, publicAcademicStudent } from "../services/academic-documents.js";
 import { issueDocument, type IssuedDocument } from "../services/document-verification.js";
 import { ApiError, asId, asNumber, asyncHandler, cleanText, optionalText, sendCsv } from "../utils.js";
-import { kardexArchiveOptions, sendKardexArchive, type KardexFilters } from "../services/kardex-archive.js";
+import { kardexArchiveOptions, sendKardexArchive, type KardexFilters } from "../services/kardex-batch.js";
 import { displayProgramName } from "../../shared/program-name.js";
 
 export const reportsRouter = Router();
